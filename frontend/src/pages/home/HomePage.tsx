@@ -16,7 +16,9 @@ export function HomePage() {
   const [city, setCity] = useState("Томск");
   const categoryQuery = useCatalogCategories();
   const organizationsQuery = useOrganizations({ city });
-  const categories = categoryQuery.data ?? [];
+  const categories = (categoryQuery.data ?? []).filter(
+    (category) => category.trim().toLowerCase() !== "test",
+  );
   const organizations = (organizationsQuery.data ?? []).slice(0, 3);
 
   const handleSearch = () => {

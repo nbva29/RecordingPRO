@@ -308,8 +308,17 @@ def delete_service(
 ) -> None:
     service = get_service(db, service_id, for_update=True)
     require_organization_admin(_admin, service.category.organization_id)
-    db.delete(service)
     try:
+        category = db.scalar(
+            select(Category).where(Category.id == service.category_id).with_for_update()
+        )
+        db.delete(service)
+        db.flush()
+        remaining_service = db.scalar(
+            select(Service.id).where(Service.category_id == category.id).limit(1)
+        )
+        if remaining_service is None:
+            db.delete(category)
         db.commit()
     except IntegrityError:
         db.rollback()

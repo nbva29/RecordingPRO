@@ -22,6 +22,7 @@ export function ServiceDialog({
   onDelete,
   pending = false,
   error = "",
+  deleteBlocked = false,
 }: {
   service: AdminService | null;
   categories: { id: number; name: string }[];
@@ -35,6 +36,7 @@ export function ServiceDialog({
   onDelete?: () => void;
   pending?: boolean;
   error?: string;
+  deleteBlocked?: boolean;
 }) {
   const organizationId =
     useAuthSession((state) => state.user?.organization_id) ?? 0;
@@ -336,19 +338,21 @@ export function ServiceDialog({
       </form>
       {confirmDelete && onDelete && (
         <AdminDialog
-          title="Удалить услугу?"
+          title={deleteBlocked ? error : "Удалить услугу?"}
           onClose={() => setConfirmDelete(false)}
         >
-          <p>Услуга будет удалена.</p>
-          <div className={styles.dialogActions}>
-            <Button variant="secondary" onClick={() => setConfirmDelete(false)}>
-              Отмена
-            </Button>
-            {error && <p role="alert">{error}</p>}
-            <Button disabled={pending} onClick={onDelete}>
-              Удалить
-            </Button>
-          </div>
+          {!deleteBlocked && (
+            <>
+              <p>Услуга будет удалена.</p>
+              <div className={styles.dialogActions}>
+                <Button variant="secondary" onClick={() => setConfirmDelete(false)}>
+                  Отмена
+                </Button>
+                {error && <p role="alert">{error}</p>}
+                <Button disabled={pending} onClick={onDelete}>Удалить</Button>
+              </div>
+            </>
+          )}
         </AdminDialog>
       )}
     </div>

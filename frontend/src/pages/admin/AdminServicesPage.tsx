@@ -7,12 +7,14 @@ import { PriceDialog } from "./PriceDialog";
 import { AdminDialog } from "./AdminDialog";
 import type { AdminService } from "./adminData";
 import { useAdmin } from "./useAdmin";
+import { ApiError } from "../../api/httpClient";
 import styles from "./Admin.module.css";
 
 type DialogState =
   | { mode: "create" }
   | { mode: "edit" | "price" | "delete"; service: AdminService }
   | null;
+const serviceHasBookingsError = "Нельзя удалить услугу: на неё есть записи пользователей.";
 export function AdminServicesPage() {
   const { data, saveService, setPrice, deleteService } = useAdmin();
   const [params, setParams] = useSearchParams();
@@ -23,7 +25,7 @@ export function AdminServicesPage() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const actionLock = useRef(false);
-  async function perform(action: () => Promise<void>, success: string) {
+  async function perform(action: () => Promise<void>, success: string, deletingService = false) {
     if (actionLock.current) return;
     actionLock.current = true;
     setPending(true);
@@ -35,7 +37,9 @@ export function AdminServicesPage() {
       setMessage(success);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Не удалось выполнить действие.",
+        deletingService && err instanceof ApiError && err.status === 409
+          ? serviceHasBookingsError
+          : err instanceof Error ? err.message : "Не удалось выполнить действие.",
       );
     } finally {
       actionLock.current = false;
@@ -46,6 +50,7 @@ export function AdminServicesPage() {
   const categories = data.data?.categories ?? [];
   function closeDialog() {
     if (actionLock.current) return;
+    setError("");
     setDialog(null);
     if (params.has("create")) {
       const next = new URLSearchParams(params);
@@ -66,6 +71,7 @@ export function AdminServicesPage() {
           categories={categories}
           pending={pending}
           error={error}
+          deleteBlocked={error === serviceHasBookingsError}
           onClose={closeDialog}
           onDelete={
             dialog.mode === "edit"
@@ -73,6 +79,7 @@ export function AdminServicesPage() {
                   void perform(
                     () => deleteService(dialog.service.id),
                     "Услуга удалена.",
+                    true,
                   );
                 }
               : undefined
@@ -179,24 +186,24 @@ export function AdminServicesPage() {
         />
       )}
       {dialog?.mode === "delete" && (
-        <AdminDialog title="Удалить услугу?" onClose={closeDialog}>
-          <p>«{dialog.service.name}» будет удалена.</p>
-          <div className={styles.dialogActions}>
-            <Button variant="secondary" onClick={closeDialog}>
-              Отмена
-            </Button>
-            <Button
-              disabled={pending}
-              onClick={() => {
-                void perform(
-                  () => deleteService(dialog.service.id),
-                  "Услуга удалена.",
-                );
-              }}
-            >
-              Удалить услугу
-            </Button>
-          </div>
+        <AdminDialog
+          title={error === serviceHasBookingsError ? serviceHasBookingsError : "Удалить услугу?"}
+          onClose={closeDialog}
+        >
+          {error !== serviceHasBookingsError && (
+            <>
+              <p>«{dialog.service.name}» будет удалена.</p>
+              {error && <p role="alert">{error}</p>}
+              <div className={styles.dialogActions}>
+                <Button variant="secondary" onClick={closeDialog}>Отмена</Button>
+                <Button disabled={pending} onClick={() => {
+                  void perform(() => deleteService(dialog.service.id), "Услуга удалена.", true);
+                }}>
+                  Удалить услугу
+                </Button>
+              </div>
+            </>
+          )}
         </AdminDialog>
       )}
     </main>
